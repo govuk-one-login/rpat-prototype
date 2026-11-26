@@ -1,0 +1,66 @@
+{% extends "layouts/main.html" %}
+
+{% set pageName = "Support" %}
+
+{% block beforeContent %}
+  {{ govukPhaseBanner({
+    tag: { text: "Prototype" },
+    html: 'This is a prototype. Your <a class="govuk-link" href="#">feedback</a> will help us improve it.'
+  }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+
+      <h1 class="govuk-heading-l">Support</h1>
+
+      <p class="govuk-body">Raise a support request or view your existing cases.</p>
+
+      {{ govukButton({
+        text: "Raise a support request",
+        href: "/support/new"
+      }) }}
+
+      <h2 class="govuk-heading-m">Your support cases</h2>
+
+      {% if cases.length === 0 %}
+        <p class="govuk-body">You have no support cases.</p>
+      {% else %}
+        <table class="govuk-table">
+          <thead class="govuk-table__head">
+            <tr class="govuk-table__row">
+              <th scope="col" class="govuk-table__header">Reference</th>
+              <th scope="col" class="govuk-table__header">Subject</th>
+              <th scope="col" class="govuk-table__header">Status</th>
+              <th scope="col" class="govuk-table__header">Last updated</th>
+            </tr>
+          </thead>
+          <tbody class="govuk-table__body">
+            {% for case in cases %}
+              <tr class="govuk-table__row">
+                <td class="govuk-table__cell">
+                  <a href="/support/cases/{{ case.id }}" class="govuk-link">{{ case.id }}</a>
+                </td>
+                <td class="govuk-table__cell">{{ case.subject }}</td>
+                <td class="govuk-table__cell">
+                  {% if case.status === "open" %}
+                    {{ govukTag({ text: "Open", classes: "govuk-tag--blue" }) }}
+                  {% elif case.status === "in-progress" %}
+                    {{ govukTag({ text: "In progress", classes: "govuk-tag--yellow" }) }}
+                  {% elif case.status === "resolved" %}
+                    {{ govukTag({ text: "Resolved", classes: "govuk-tag--green" }) }}
+                  {% elif case.status === "closed" %}
+                    {{ govukTag({ text: "Closed", classes: "govuk-tag--grey" }) }}
+                  {% endif %}
+                </td>
+                <td class="govuk-table__cell">{{ case.updatedAt | date("d MMM yyyy") }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+
+    </div>
+  </div>
+{% endblock %}

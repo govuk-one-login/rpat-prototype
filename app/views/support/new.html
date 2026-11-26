@@ -1,0 +1,112 @@
+{% extends "layouts/main.html" %}
+
+{% set pageName = "Raise a support request" %}
+
+{% block beforeContent %}
+  {{ govukPhaseBanner({
+    tag: { text: "Prototype" },
+    html: 'This is a prototype. Your <a class="govuk-link" href="#">feedback</a> will help us improve it.'
+  }) }}
+  {{ govukBackLink({
+    text: "Back",
+    href: "/support"
+  }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+
+      {% if errors %}
+        {% set errorList = [] %}
+        {% for error in errors %}
+          {% set errorList = (errorList.push({text: error.message, href: "#" + error.field}), errorList) %}
+        {% endfor %}
+        {{ govukErrorSummary({
+          titleText: "There is a problem",
+          errorList: errorList
+        }) }}
+      {% endif %}
+
+      <h1 class="govuk-heading-l">Raise a support request</h1>
+
+      <form method="post" action="/support/new">
+
+        {% set categoryError = null %}
+        {% if errors %}
+          {% for error in errors %}
+            {% if error.field === "category" %}
+              {% set categoryError = error %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+
+        {% set categoryItems = [{ value: "", text: "Select a category" }] %}
+        {% for cat in categories %}
+          {% set categoryItems = (categoryItems.push({ 
+            value: cat.value, 
+            text: cat.text, 
+            selected: values.category === cat.value 
+          }), categoryItems) %}
+        {% endfor %}
+
+        {{ govukSelect({
+          id: "category",
+          name: "category",
+          label: {
+            text: "Category"
+          },
+          errorMessage: { text: categoryError.message } if categoryError else undefined,
+          items: categoryItems
+        }) }}
+
+        {% set subjectError = null %}
+        {% if errors %}
+          {% for error in errors %}
+            {% if error.field === "subject" %}
+              {% set subjectError = error %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+
+        {{ govukInput({
+          label: {
+            text: "Subject"
+          },
+          id: "subject",
+          name: "subject",
+          value: values.subject,
+          errorMessage: { text: subjectError.message } if subjectError else undefined
+        }) }}
+
+        {% set descriptionError = null %}
+        {% if errors %}
+          {% for error in errors %}
+            {% if error.field === "description" %}
+              {% set descriptionError = error %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+
+        {{ govukTextarea({
+          name: "description",
+          id: "description",
+          label: {
+            text: "Details"
+          },
+          hint: {
+            text: "Include any relevant information such as client IDs, error messages, or steps to reproduce the issue."
+          },
+          value: values.description,
+          errorMessage: { text: descriptionError.message } if descriptionError else undefined
+        }) }}
+
+        {{ govukButton({
+          text: "Submit request"
+        }) }}
+
+      </form>
+
+    </div>
+  </div>
+{% endblock %}

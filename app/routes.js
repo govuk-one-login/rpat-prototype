@@ -15,7 +15,11 @@ const {
 const { 
   setupMigrateRoutes,
 } = require("./views/migrate/setup-routes");
+const {
+  setupSupportRoutes,
+} = require("./views/support/setup-routes");
 
 setupServiceRoutes(router);
 setupNewUserServiceRoutes(router);
 setupMigrateRoutes(router);
+setupSupportRoutes(router);

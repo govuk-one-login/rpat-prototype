@@ -1,0 +1,78 @@
+{% extends "layouts/main.html" %}
+
+{% set pageName = supportCase.id + " - Support" %}
+
+{% block beforeContent %}
+  {{ govukPhaseBanner({
+    tag: { text: "Prototype" },
+    html: 'This is a prototype. Your <a class="govuk-link" href="#">feedback</a> will help us improve it.'
+  }) }}
+  {{ govukBreadcrumbs({
+    items: [
+      { text: "Support", href: "/support" },
+      { text: supportCase.id }
+    ]
+  }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+
+      <h1 class="govuk-heading-l">{{ supportCase.subject }}</h1>
+
+      {% if supportCase.status === "open" %}
+        {% set statusTag %}<strong class="govuk-tag govuk-tag--blue">Open</strong>{% endset %}
+      {% elif supportCase.status === "in-progress" %}
+        {% set statusTag %}<strong class="govuk-tag govuk-tag--yellow">In progress</strong>{% endset %}
+      {% elif supportCase.status === "resolved" %}
+        {% set statusTag %}<strong class="govuk-tag govuk-tag--green">Resolved</strong>{% endset %}
+      {% else %}
+        {% set statusTag %}<strong class="govuk-tag govuk-tag--grey">Closed</strong>{% endset %}
+      {% endif %}
+
+      {{ govukSummaryList({
+        rows: [
+          {
+            key: { text: "Reference" },
+            value: { text: supportCase.id }
+          },
+          {
+            key: { text: "Status" },
+            value: { html: statusTag }
+          },
+          {
+            key: { text: "Category" },
+            value: { text: supportCase.category }
+          },
+          {
+            key: { text: "Created" },
+            value: { text: supportCase.createdAt | date }
+          }
+        ]
+      }) }}
+
+      <h2 class="govuk-heading-m">Description</h2>
+      <p class="govuk-body">{{ supportCase.description }}</p>
+
+      <h2 class="govuk-heading-m">Updates</h2>
+
+      {% for update in supportCase.updates %}
+        <div class="govuk-!-margin-bottom-6">
+          <p class="govuk-body-s govuk-!-margin-bottom-1 govuk-!-colour-secondary">
+            {{ update.date | date("d MMM yyyy 'at' HH:mm") }} — {{ update.author }}
+          </p>
+          <p class="govuk-body">{{ update.text }}</p>
+        </div>
+        {% if not loop.last %}
+          <hr class="govuk-section-break govuk-section-break--visible">
+        {% endif %}
+      {% endfor %}
+
+      <p class="govuk-body govuk-!-margin-top-6">
+        <a href="/support" class="govuk-link">Back to support</a>
+      </p>
+
+    </div>
+  </div>
+{% endblock %}

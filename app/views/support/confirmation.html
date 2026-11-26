@@ -1,0 +1,33 @@
+{% extends "layouts/main.html" %}
+
+{% set pageName = "Support request submitted" %}
+
+{% block beforeContent %}
+  {{ govukPhaseBanner({
+    tag: { text: "Prototype" },
+    html: 'This is a prototype. Your <a class="govuk-link" href="#">feedback</a> will help us improve it.'
+  }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+
+      {{ govukPanel({
+        titleText: "Support request submitted",
+        html: "Your reference number<br><strong>" + supportCase.id + "</strong>"
+      }) }}
+
+      <h2 class="govuk-heading-m">What happens next</h2>
+
+      <p class="govuk-body">We have received your support request and will review it within 2 working days.</p>
+
+      <p class="govuk-body">You can <a href="/support/cases/{{ supportCase.id }}" class="govuk-link">view your case</a> to check for updates.</p>
+
+      <p class="govuk-body">
+        <a href="/support" class="govuk-link">Back to support</a>
+      </p>
+
+    </div>
+  </div>
+{% endblock %}
