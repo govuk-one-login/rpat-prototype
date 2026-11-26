@@ -1,4 +1,4 @@
-const { listCases, getCase, createCase, updateCaseStatus, resetCases, getAllCases } = require("../../data/support-cases");
+const { listCases, getCase, createCase, updateCaseStatus, resetCases, getAllCases } = require("../../data/support-cases-factory");
 const { services } = require("../../data/services");
 
 // Mock: current user's service (simulates RP context)
@@ -19,8 +19,8 @@ function getCategoryText(value) {
 function setupSupportRoutes(router) {
 
   // Support overview - list cases
-  router.get("/support", (req, res) => {
-    const cases = listCases(CURRENT_RP_ID);
+  router.get("/support", async (req, res) => {
+    const cases = await listCases(CURRENT_RP_ID);
     const service = services.find(s => s.id === CURRENT_RP_ID);
     res.render("support/index.html", { cases, service });
   });
@@ -32,7 +32,7 @@ function setupSupportRoutes(router) {
   });
 
   // Create case - submit
-  router.post("/support/new", (req, res) => {
+  router.post("/support/new", async (req, res) => {
     const service = services.find(s => s.id === CURRENT_RP_ID);
     const { category, subject, description } = req.body;
     const errors = [];
@@ -56,7 +56,7 @@ function setupSupportRoutes(router) {
       });
     }
 
-    const newCase = createCase(CURRENT_RP_ID, {
+    const newCase = await createCase(CURRENT_RP_ID, {
       category: getCategoryText(category),
       subject: subject.trim(),
       description: description.trim()
@@ -68,15 +68,15 @@ function setupSupportRoutes(router) {
   });
 
   // Confirmation
-  router.get("/support/confirmation", (req, res) => {
+  router.get("/support/confirmation", async (req, res) => {
     const caseId = req.session.data && req.session.data["new-case-id"];
-    const supportCase = caseId ? getCase(CURRENT_RP_ID, caseId) : null;
+    const supportCase = caseId ? await getCase(CURRENT_RP_ID, caseId) : null;
     res.render("support/confirmation.html", { supportCase });
   });
 
   // Case detail
-  router.get("/support/cases/:caseId", (req, res) => {
-    const supportCase = getCase(CURRENT_RP_ID, req.params.caseId);
+  router.get("/support/cases/:caseId", async (req, res) => {
+    const supportCase = await getCase(CURRENT_RP_ID, req.params.caseId);
     if (!supportCase) {
       return res.redirect("/support");
     }
@@ -111,6 +111,17 @@ function setupSupportRoutes(router) {
   router.post("/support/demo/reset", (req, res) => {
     resetCases();
     res.redirect("/support/demo?success=Demo data reset");
+  });
+
+  // Test ServiceNow connection
+  router.get("/support/demo/test-servicenow", async (req, res) => {
+    try {
+      const servicenowAdapter = require("../../data/support-cases-servicenow");
+      const result = await servicenowAdapter.testConnection();
+      res.json(result);
+    } catch (error) {
+      res.json({ success: false, message: error.message });
+    }
   });
 }
 

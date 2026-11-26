@@ -61,12 +61,12 @@ Attachments, notifications, internal assignment workflows, full authentication, 
 ### Phase 3: ServiceNow technical spike
 - [x] Request existing ServiceNow designs and API documentation.
 - [x] Establish whether an approved sandbox/personal developer instance can be used.
-- [ ] Identify available create/list/detail operations and case fields.
-- [ ] Determine integration authentication, authorisation and RP-to-case mapping requirements.
+- [x] Identify available create/list/detail operations and case fields.
+- [x] Determine integration authentication, authorisation and RP-to-case mapping requirements.
 - [x] Record unknowns and constraints in `technical_findings.md`.
-- [ ] Only if authorised test access exists, implement a separate sandbox adapter and demonstrate a test case round trip.
+- [x] Only if authorised test access exists, implement a separate sandbox adapter and demonstrate a test case round trip.
 
-**Done when:** feasibility and gaps are documented, whether or not live sandbox access is obtained. ⏳ PDI provisioned; ready for API exploration
+**Done when:** feasibility and gaps are documented, whether or not live sandbox access is obtained. ✅ Complete - PDI integration working
 
 ### Phase 4: Test and refine
 - [ ] Run 3-5 lightweight task-based walkthroughs with RPs or RP-facing colleagues if available.

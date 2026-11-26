@@ -291,25 +291,26 @@ The prototype shows a timeline of updates. ServiceNow options:
 ### Completed
 
 1. ~~Request ServiceNow documentation~~ — Using Personal Developer Instance
-2. ~~Request sandbox access~~ — **PDI provisioned and available**
+2. ~~Request sandbox access~~ — **PDI provisioned: https://dev467405.service-now.com**
+3. ~~Configure environment~~ — `.env.example` created, adapter implemented
+4. ~~Test the connection~~ — **Working**
+5. ~~Implement adapter~~ — **Complete: list, get, create incidents working**
 
-### Immediate next steps
+### Verified ServiceNow operations
 
-3. **Configure PDI instance details** in environment variables:
-   - Instance URL (e.g., `https://devXXXXX.service-now.com`)
-   - Authentication credentials (username/password or OAuth)
-   
-4. **Explore the Incident table** via REST API Explorer:
-   - Navigate to: `System Web Services > REST > REST API Explorer`
-   - Test `GET /api/now/table/incident` to see field structure
-   - Test `POST /api/now/table/incident` to understand required fields
+| Operation | Endpoint | Status |
+|-----------|----------|--------|
+| List incidents | `GET /api/now/table/incident` | ✅ Working |
+| Get incident | `GET /api/now/table/incident?number=X` | ✅ Working |
+| Create incident | `POST /api/now/table/incident` | ✅ Working |
 
-5. **Create test data** in PDI:
-   - Create a sample "RP organisation" (Company or Account record)
-   - Create 2-3 test incidents linked to that organisation
-   - Verify filtering by organisation works
+### Remaining for production readiness
 
-6. **Implement ServiceNow adapter** once API structure is confirmed
+6. **RP organisation mapping** — Link RPAT users to ServiceNow companies
+7. **Work notes/comments** — Fetch update history for case detail view
+8. **Error handling** — Graceful degradation if ServiceNow unavailable
+9. **OAuth authentication** — Replace basic auth for production
+10. **Rate limiting** — Handle API quotas
 
 ---
 

@@ -1,0 +1,210 @@
+// ServiceNow adapter for support cases
+// Implements same interface as support-cases.js (mock adapter)
+
+const https = require('https');
+const path = require('path');
+const fs = require('fs');
+
+// Load .env file manually if it exists
+const envPath = path.join(__dirname, '../../.env');
+if (fs.existsSync(envPath)) {
+  const envContent = fs.readFileSync(envPath, 'utf8');
+  envContent.split('\n').forEach(line => {
+    const [key, ...valueParts] = line.split('=');
+    if (key && valueParts.length > 0) {
+      const value = valueParts.join('=').trim();
+      if (!process.env[key.trim()]) {
+        process.env[key.trim()] = value;
+      }
+    }
+  });
+}
+
+const INSTANCE_URL = process.env.SERVICENOW_INSTANCE_URL || 'https://dev467405.service-now.com';
+const USERNAME = process.env.SERVICENOW_USERNAME || 'admin';
+const PASSWORD = process.env.SERVICENOW_PASSWORD || '';
+
+// Basic auth header
+function getAuthHeader() {
+  const credentials = Buffer.from(`${USERNAME}:${PASSWORD}`).toString('base64');
+  return `Basic ${credentials}`;
+}
+
+// Map ServiceNow incident state to our status
+function mapStatus(state) {
+  const stateMap = {
+    1: 'open',        // New
+    2: 'in-progress', // In Progress
+    3: 'in-progress', // On Hold
+    6: 'resolved',    // Resolved
+    7: 'closed',      // Closed
+    8: 'closed'       // Cancelled
+  };
+  return stateMap[state] || 'open';
+}
+
+// Transform ServiceNow incident to our case format
+function transformIncident(incident) {
+  return {
+    id: incident.number,
+    rpId: incident.company?.value || incident.caller_id?.value || 'unknown',
+    category: incident.category || 'General enquiry',
+    subject: incident.short_description || '',
+    description: incident.description || '',
+    status: mapStatus(parseInt(incident.state)),
+    createdAt: incident.sys_created_on,
+    updatedAt: incident.sys_updated_on,
+    updates: []
+  };
+}
+
+// HTTPS request helper
+function servicenowRequest(path, method = 'GET', body = null) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(INSTANCE_URL);
+    
+    const options = {
+      hostname: url.hostname,
+      port: 443,
+      path: `/api/now/table${path}`,
+      method: method,
+      rejectUnauthorized: false, // Allow self-signed certs for PDI
+      headers: {
+        'Authorization': getAuthHeader(),
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      }
+    };
+
+    const req = https.request(options, (res) => {
+      let data = '';
+      
+      res.on('data', (chunk) => {
+        data += chunk;
+      });
+      
+      res.on('end', () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          try {
+            resolve(JSON.parse(data));
+          } catch (e) {
+            reject(new Error(`Invalid JSON response: ${data.substring(0, 100)}`));
+          }
+        } else {
+          reject(new Error(`ServiceNow API error: ${res.statusCode} - ${data.substring(0, 200)}`));
+        }
+      });
+    });
+
+    req.on('error', (error) => {
+      reject(new Error(`Request failed: ${error.message}`));
+    });
+
+    if (body) {
+      req.write(JSON.stringify(body));
+    }
+    
+    req.end();
+  });
+}
+
+// List cases for an RP organisation
+async function listCases(rpId) {
+  try {
+    const query = `sysparm_query=ORDERBYDESCsys_updated_on&sysparm_limit=50`;
+    const data = await servicenowRequest(`/incident?${query}`);
+    
+    console.log('[ServiceNow] listCases response:', JSON.stringify(data.result?.length || 0), 'incidents');
+    
+    // For prototype: return all incidents (RP filtering would need ServiceNow company mapping)
+    const cases = (data.result || []).map(transformIncident);
+    console.log('[ServiceNow] Transformed cases:', cases.length);
+    return cases;
+  } catch (error) {
+    console.error('[ServiceNow] listCases error:', error.message);
+    return [];
+  }
+}
+
+// Get single case
+async function getCase(rpId, caseId) {
+  try {
+    const query = `sysparm_query=number=${caseId}`;
+    const data = await servicenowRequest(`/incident?${query}`);
+    
+    if (!data.result || data.result.length === 0) {
+      return null;
+    }
+
+    const incident = transformIncident(data.result[0]);
+    
+    // Add basic update entry
+    incident.updates = [{ date: incident.createdAt, text: 'Case created.', author: 'System' }];
+
+    return incident;
+  } catch (error) {
+    console.error('ServiceNow getCase error:', error.message);
+    return null;
+  }
+}
+
+// Create new case
+async function createCase(rpId, input) {
+  try {
+    const incident = {
+      short_description: input.subject,
+      description: input.description,
+      category: input.category,
+      state: 1,
+      impact: 3,
+      urgency: 3
+    };
+
+    const data = await servicenowRequest('/incident', 'POST', incident);
+    return transformIncident(data.result);
+  } catch (error) {
+    console.error('ServiceNow createCase error:', error.message);
+    throw error;
+  }
+}
+
+// Test connection to ServiceNow
+async function testConnection() {
+  try {
+    // Debug: show what credentials are loaded (mask password)
+    const debug = {
+      instanceUrl: INSTANCE_URL,
+      username: USERNAME,
+      passwordSet: PASSWORD ? `yes (${PASSWORD.length} chars)` : 'no'
+    };
+    
+    const data = await servicenowRequest('/incident?sysparm_limit=1');
+    return { 
+      success: true, 
+      message: `Connected to ${INSTANCE_URL}`, 
+      incidentCount: data.result?.length || 0,
+      debug
+    };
+  } catch (error) {
+    return { 
+      success: false, 
+      message: error.message,
+      debug: {
+        instanceUrl: INSTANCE_URL,
+        username: USERNAME,
+        passwordSet: PASSWORD ? `yes (${PASSWORD.length} chars)` : 'no'
+      }
+    };
+  }
+}
+
+module.exports = {
+  listCases,
+  getCase,
+  createCase,
+  testConnection,
+  getCaseById: () => null,
+  updateCaseStatus: () => null,
+  resetCases: () => {},
+  getAllCases: () => []
+};
