@@ -108,15 +108,35 @@ function servicenowRequest(path, method = 'GET', body = null) {
   });
 }
 
-// List cases for an RP organisation
-async function listCases(rpId) {
+// List cases for a user (filtered by caller email)
+async function listCases(rpId, callerEmail) {
   try {
-    const query = `sysparm_query=ORDERBYDESCsys_updated_on&sysparm_limit=50`;
+    let query = 'sysparm_query=ORDERBYDESCsys_updated_on&sysparm_limit=50';
+    
+    // If we have a caller email, filter by it
+    if (callerEmail) {
+      // First lookup the user's sys_id
+      try {
+        const userQuery = `sysparm_query=email=${encodeURIComponent(callerEmail)}&sysparm_limit=1`;
+        const userData = await servicenowRequest(`/sys_user?${userQuery}`);
+        if (userData.result && userData.result.length > 0) {
+          const callerId = userData.result[0].sys_id;
+          query = `sysparm_query=caller_id=${callerId}^ORDERBYDESCsys_updated_on&sysparm_limit=50`;
+          console.log(`[ServiceNow] Filtering incidents by caller_id: ${callerId}`);
+        } else {
+          console.log(`[ServiceNow] No user found for ${callerEmail}, showing no incidents`);
+          return []; // No user = no incidents for them
+        }
+      } catch (e) {
+        console.log(`[ServiceNow] Could not lookup caller for filtering: ${e.message}`);
+        return [];
+      }
+    }
+    
     const data = await servicenowRequest(`/incident?${query}`);
     
     console.log('[ServiceNow] listCases response:', JSON.stringify(data.result?.length || 0), 'incidents');
     
-    // For prototype: return all incidents (RP filtering would need ServiceNow company mapping)
     const cases = (data.result || []).map(transformIncident);
     console.log('[ServiceNow] Transformed cases:', cases.length);
     return cases;

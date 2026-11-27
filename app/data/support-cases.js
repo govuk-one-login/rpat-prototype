@@ -70,9 +70,9 @@ let nextCaseNumber = 1043;
 const initialCases = JSON.parse(JSON.stringify(cases));
 let initialNextCaseNumber = 1043;
 
-function listCases(rpId) {
+function listCases(rpId, callerEmail) {
   return cases
-    .filter(c => c.rpId === rpId)
+    .filter(c => c.rpId === rpId && (!callerEmail || c.callerEmail === callerEmail))
     .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 }
 

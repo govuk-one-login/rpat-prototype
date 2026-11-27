@@ -24,7 +24,8 @@ function setupSupportRoutes(router) {
   // Support overview - list cases
   router.get("/support", async (req, res) => {
     const rpId = getCurrentRpId(req);
-    const cases = await listCases(rpId);
+    const userEmail = req.session.data?.userEmail;
+    const cases = await listCases(rpId, userEmail);
     const service = services.find(s => s.id === rpId);
     res.render("support/index.html", { cases, service });
   });
