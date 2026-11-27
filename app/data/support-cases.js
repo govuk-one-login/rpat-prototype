@@ -92,11 +92,12 @@ function createCase(rpId, input) {
     category: input.category,
     subject: input.subject,
     description: input.description,
+    callerEmail: input.callerEmail || null,
     status: "open",
     createdAt: now,
     updatedAt: now,
     updates: [
-      { date: now, text: "Case created.", author: "System" }
+      { date: now, text: "Case created." + (input.callerEmail ? ` Submitted by ${input.callerEmail}` : ''), author: "System" }
     ]
   };
   cases.unshift(newCase);

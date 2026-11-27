@@ -1,9 +1,6 @@
 const { listCases, getCase, createCase, updateCaseStatus, resetCases, getAllCases } = require("../../data/support-cases-factory");
 const { services } = require("../../data/services");
 
-// Mock: current user's service (simulates RP context)
-const CURRENT_RP_ID = "apprenticeship-digital-cert";
-
 const categories = [
   { value: "integration-issue", text: "Integration issue" },
   { value: "configuration-change", text: "Configuration change" },
@@ -16,24 +13,33 @@ function getCategoryText(value) {
   return cat ? cat.text : value;
 }
 
+// Get current user's RP context (first service they have access to)
+function getCurrentRpId(req) {
+  // For prototype, use first service. In production, this would come from permissions.
+  return "apprenticeship-digital-cert";
+}
+
 function setupSupportRoutes(router) {
 
   // Support overview - list cases
   router.get("/support", async (req, res) => {
-    const cases = await listCases(CURRENT_RP_ID);
-    const service = services.find(s => s.id === CURRENT_RP_ID);
+    const rpId = getCurrentRpId(req);
+    const cases = await listCases(rpId);
+    const service = services.find(s => s.id === rpId);
     res.render("support/index.html", { cases, service });
   });
 
   // Create case - form
   router.get("/support/new", (req, res) => {
-    const service = services.find(s => s.id === CURRENT_RP_ID);
+    const rpId = getCurrentRpId(req);
+    const service = services.find(s => s.id === rpId);
     res.render("support/new.html", { service, categories, errors: null, values: {} });
   });
 
   // Create case - submit
   router.post("/support/new", async (req, res) => {
-    const service = services.find(s => s.id === CURRENT_RP_ID);
+    const rpId = getCurrentRpId(req);
+    const service = services.find(s => s.id === rpId);
     const { category, subject, description } = req.body;
     const errors = [];
 
@@ -56,10 +62,14 @@ function setupSupportRoutes(router) {
       });
     }
 
-    const newCase = await createCase(CURRENT_RP_ID, {
+    // Get user email from session (set by auth middleware)
+    const userEmail = req.session.data?.userEmail || 'unknown@example.com';
+
+    const newCase = await createCase(rpId, {
       category: getCategoryText(category),
       subject: subject.trim(),
-      description: description.trim()
+      description: description.trim(),
+      callerEmail: userEmail
     });
 
     req.session.data = req.session.data || {};
@@ -69,18 +79,20 @@ function setupSupportRoutes(router) {
 
   // Confirmation
   router.get("/support/confirmation", async (req, res) => {
+    const rpId = getCurrentRpId(req);
     const caseId = req.session.data && req.session.data["new-case-id"];
-    const supportCase = caseId ? await getCase(CURRENT_RP_ID, caseId) : null;
+    const supportCase = caseId ? await getCase(rpId, caseId) : null;
     res.render("support/confirmation.html", { supportCase });
   });
 
   // Case detail
   router.get("/support/cases/:caseId", async (req, res) => {
-    const supportCase = await getCase(CURRENT_RP_ID, req.params.caseId);
+    const rpId = getCurrentRpId(req);
+    const supportCase = await getCase(rpId, req.params.caseId);
     if (!supportCase) {
       return res.redirect("/support");
     }
-    const service = services.find(s => s.id === CURRENT_RP_ID);
+    const service = services.find(s => s.id === rpId);
     res.render("support/case-detail.html", { supportCase, service });
   });
 

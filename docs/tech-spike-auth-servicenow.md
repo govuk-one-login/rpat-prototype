@@ -7,78 +7,86 @@ When users raise support requests via ServiceNow, the "Caller" field is empty. W
 ## Solution
 
 1. **Authenticate user once** in the prototype (fake login page)
-2. **Store user identity** in session (email)
-3. **Pass identity to ServiceNow** when user raises a request (populates Caller field)
+2. **Store user email** in session
+3. **Pass email to ServiceNow** when creating incidents (looks up user, sets `caller_id`)
 
 ---
 
-## Implementation
+## Implementation (Completed)
 
-### Part 1: Fake Auth for Prototype
+### Part 1: Fake Auth
 
-Create a simple login that stores the user's email in session.
+**Files created:**
+- `app/views/login.html` - Simple email input form
+- `app/views/auth/setup-routes.js` - Login/logout routes and auth middleware
 
-**New files:**
-- `app/views/login.html` - Email input form
-- `app/middleware/auth.js` - Check session, redirect if not logged in
+**How it works:**
+1. User visits any protected route → redirected to `/login`
+2. User enters email → stored in `req.session.data.userEmail`
+3. User info available in all templates via `res.locals.user`
+4. Header shows email and working "Sign out" link
 
-**Changes to `app/routes.js`:**
+**Routes protected:**
+- `/services/*` - All service management
+- `/support/*` - All support pages
+
+### Part 2: ServiceNow Caller Integration
+
+**Files modified:**
+- `app/views/support/setup-routes.js` - Passes `callerEmail` when creating cases
+- `app/data/support-cases-servicenow.js` - Looks up user by email, sets `caller_id`
+- `app/data/support-cases.js` - Mock adapter also stores caller email
+
+**How it works:**
+1. User submits support request
+2. Route handler gets `userEmail` from session
+3. ServiceNow adapter:
+   - Queries `/api/now/table/sys_user?email={email}` to find user's `sys_id`
+   - If found, sets `caller_id` on the incident
+   - Also appends email to description as fallback
+4. Incident created with Caller field populated
+
+### ServiceNow User Lookup
 
 ```javascript
-// Login page
-router.get('/login', (req, res) => {
-  if (req.session.data?.isAuthenticated) {
-    return res.redirect('/services');
-  }
-  res.render('login.html');
-});
-
-router.post('/login', (req, res) => {
-  const email = req.body.email;
-  req.session.data = req.session.data || {};
-  req.session.data.isAuthenticated = true;
-  req.session.data.userEmail = email;
-  res.redirect('/services');
-});
-
-// Auth middleware for protected routes
-function requireAuth(req, res, next) {
-  if (!req.session.data?.isAuthenticated) {
-    return res.redirect('/login');
-  }
-  res.locals.userEmail = req.session.data.userEmail;
-  next();
+// Lookup caller by email
+const userQuery = `sysparm_query=email=${encodeURIComponent(callerEmail)}&sysparm_limit=1`;
+const userData = await servicenowRequest(`/sys_user?${userQuery}`);
+if (userData.result && userData.result.length > 0) {
+  incident.caller_id = userData.result[0].sys_id;
 }
 ```
 
-### Part 2: Pass Identity to ServiceNow
-
-When linking to ServiceNow, include the user's email as a URL parameter to populate the Caller field.
-
-The exact parameter depends on how ServiceNow is configured, but typically:
-
-```
-https://gds.service-now.com/sp?id=sc_cat_item&...&sysparm_caller={userEmail}
-```
-
-Or if ServiceNow uses a different mechanism (e.g., SSO), the user may already be identified and we just need to ensure they're logged in before redirecting.
-
-**Question for ServiceNow team:** How should we pass the caller identity - URL param, or does SSO handle it?
+**Note:** The user must exist in ServiceNow's `sys_user` table for the Caller field to be populated. If not found, the email is still included in the description.
 
 ---
 
-## Effort Estimate
+## Testing
 
-- Fake login page: ~1 hour
-- Auth middleware: ~30 mins
-- ServiceNow link with caller param: ~30 mins (once we know the param name)
-
-**Total: ~2 hours**
+1. Start prototype: `npm start`
+2. Go to `http://localhost:3000` → redirected to `/login`
+3. Enter an email (use one that exists in your ServiceNow dev instance)
+4. Go to Support → Raise a support request
+5. Submit → Check ServiceNow incident has Caller field populated
 
 ---
 
-## Notes
+## Files Changed
 
-- Users can already see their existing requests in ServiceNow - no changes needed there
-- No timeline pressure for real auth (Auth0/OIDC) - fake login is fine for prototype
-- Production app uses OIDC with session storage; we can align later if needed
+| File | Change |
+|------|--------|
+| `app/views/login.html` | New - login page |
+| `app/views/auth/setup-routes.js` | New - auth routes/middleware |
+| `app/routes.js` | Added auth setup, protected routes |
+| `app/views/layouts/main.html` | Shows user email, working sign out |
+| `app/views/support/setup-routes.js` | Passes callerEmail to createCase |
+| `app/data/support-cases-servicenow.js` | Looks up user, sets caller_id |
+| `app/data/support-cases.js` | Mock adapter stores callerEmail |
+
+---
+
+## Future Considerations
+
+- **Real auth (Auth0/OIDC):** Replace fake login with real OIDC flow when needed
+- **User provisioning:** May need to auto-create ServiceNow users if they don't exist
+- **SSO:** If SSO is implemented between admin tool and ServiceNow, caller would be automatic

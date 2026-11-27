@@ -151,14 +151,36 @@ async function getCase(rpId, caseId) {
 // Create new case
 async function createCase(rpId, input) {
   try {
+    // First, try to find the caller by email in ServiceNow
+    let callerId = null;
+    if (input.callerEmail) {
+      try {
+        const userQuery = `sysparm_query=email=${encodeURIComponent(input.callerEmail)}&sysparm_limit=1`;
+        const userData = await servicenowRequest(`/sys_user?${userQuery}`);
+        if (userData.result && userData.result.length > 0) {
+          callerId = userData.result[0].sys_id;
+          console.log(`[ServiceNow] Found caller sys_id for ${input.callerEmail}: ${callerId}`);
+        } else {
+          console.log(`[ServiceNow] No user found for email ${input.callerEmail}, caller will be empty`);
+        }
+      } catch (e) {
+        console.log(`[ServiceNow] Could not lookup caller: ${e.message}`);
+      }
+    }
+
     const incident = {
       short_description: input.subject,
-      description: input.description,
+      description: input.description + (input.callerEmail ? `\n\nSubmitted by: ${input.callerEmail}` : ''),
       category: input.category,
       state: 1,
       impact: 3,
       urgency: 3
     };
+
+    // Set caller_id if we found the user
+    if (callerId) {
+      incident.caller_id = callerId;
+    }
 
     const data = await servicenowRequest('/incident', 'POST', incident);
     return transformIncident(data.result);

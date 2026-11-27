@@ -4,15 +4,15 @@
 
 {% block header %}
 {{ govukHeader({
-  homepageUrl: "/create-client-identity-flow/start-page",
+  homepageUrl: "/services",
   productName: "One Login Admin",
   classes: "govuk-header--with-sign-out-link",
   navigation: [
     {
-      href: "#",
-      text: "Sign out"
+      href: "/logout",
+      text: "Sign out" + (" (" + user.email + ")" if user else "")
     }
-  ]
+  ] if user else []
 }) }}
   {{ govukServiceNavigation({
     serviceName: serviceName,

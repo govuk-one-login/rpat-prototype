@@ -1,0 +1,45 @@
+{% extends "layouts/main.html" %}
+
+{% set pageName = "Sign in" %}
+
+{% block header %}
+{{ govukHeader({
+  homepageUrl: "/",
+  productName: "One Login Admin"
+}) }}
+{% endblock %}
+
+{% block beforeContent %}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+
+      <h1 class="govuk-heading-l">Sign in</h1>
+
+      <p class="govuk-body">This is a prototype. Enter your email to simulate signing in.</p>
+
+      <form method="post" action="/login">
+
+        {{ govukInput({
+          label: {
+            text: "Email address",
+            classes: "govuk-label--m"
+          },
+          id: "email",
+          name: "email",
+          type: "email",
+          autocomplete: "email",
+          spellcheck: false
+        }) }}
+
+        {{ govukButton({
+          text: "Sign in"
+        }) }}
+
+      </form>
+
+    </div>
+  </div>
+{% endblock %}
